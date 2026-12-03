@@ -63,7 +63,7 @@ section{margin-top:24px}
 <section class="card" aria-labelledby="h-cfg">
 <h2 id="h-cfg">Série</h2>
 <div class="grid">
-<div class="f"><label for="ex">Exercício</label><select id="ex"><option value="sq">Agachamento</option><option value="ext">Cadeira extensora</option></select></div>
+<div class="f" style="grid-column:1/-1"><label for="ex">Exercício</label><select id="ex"><option value="sq">Agachamento</option><option value="lp">Leg press</option><option value="ext">Cadeira extensora</option><option value="flex">Cadeira flexora</option><option value="stiff">Stiff</option><option value="ht">Elevação pélvica</option><option value="sup">Supino</option><option value="pux">Puxada</option><option value="rem">Remada</option><option value="dev">Desenvolvimento</option><option value="rosca">Rosca direta</option><option value="elev">Elevação lateral</option></select><p class="sm mut" id="exHint" style="margin:6px 0 0">Filme de frente, de lado ou os dois.</p></div>
 <div class="f"><label for="kg">Carga (kg)</label><input id="kg" type="number" inputmode="decimal" min="0" step="0.5" value="60"></div>
 <div class="f"><label for="step">Degrau da carga (kg)</label><select id="step"><option>1</option><option>2</option><option>2.5</option><option selected>5</option><option>10</option></select></div>
 <div class="f"><label for="fps">Precisão</label><select id="fps"><option value="30">Normal</option><option value="15">Rápida</option></select></div>
@@ -211,7 +211,7 @@ function fm(p,view){if(!p||!view)return null;const o={view};
       const hm=mid(p[23],p[24]),am=mid(p[27],p[28]),bw=Math.abs(p[27].x-p[28].x),sh=bw>4?(hm.x-am.x)/bw*100*fl:null;
       o.shift=(hm.v>=VIS&&am.v>=VIS&&sh!=null&&Math.abs(sh)<=50)?sh:null}
     return o}
-function liveView(p,ex){if(!p)return null;if(ex==='ext')return 'side';const tl=d2(mid(p[11],p[12]),mid(p[23],p[24]));if(tl<1)return null;const r=d2(p[11],p[12])/tl;return r>=.38?'front':r<=.18?'side':'trans'}
+function liveView(p,ex){if(!p)return null;if(PRO[ex])return PRO[ex].view;if(ex==='ext')return 'side';const tl=d2(mid(p[11],p[12]),mid(p[23],p[24]));if(tl<1)return null;const r=d2(p[11],p[12])/tl;return r>=.38?'front':r<=.18?'side':'trans'}
 function metrics(P,V,ex,fps){
   const M=P.map((p,i)=>fm(p,V[i]));
   const w=rd(fps*2);
@@ -224,11 +224,11 @@ function signal(P,M,ex,fps){const g=rd(fps*.5);
   return sm.map((v,i)=>{if(v==null)return null;let mx=0;for(let j=Math.max(0,i-w);j<=Math.min(sm.length-1,i+w);j++)if(sm[j]!=null&&sm[j]>mx)mx=sm[j];return mx>0?1-v/mx:null})}
 function detect(s,fps,ex){const v=s.filter(x=>x!=null);if(v.length<fps)return{reps:[],range:0};
   const lo=pct(v,.05),hi=pct(v,.95),r=hi-lo;if(r<(ex==='ext'?25:.1))return{reps:[],range:r};
-  const A=lo+.6*r,B=lo+.3*r,C=lo+.12*r,out=[];let on=0,pk=0,prev=0;
+  const A=lo+.6*r,B=lo+.3*r,C=lo+.12*r,T=.03*r,out=[];let on=0,pk=0,prev=0;
   for(let i=0;i<s.length;i++){const x=s[i];if(x==null)continue;
     if(!on){if(x>A){on=1;pk=i}continue}
     if(x>s[pk])pk=i;
-    if(x<B){let a=pk;while(a>prev&&s[a-1]!=null&&s[a-1]<=s[a]&&s[a]>C)a--;let b=i;while(b<s.length-1&&s[b+1]!=null&&s[b+1]<=s[b]&&s[b]>C)b++;
+    if(x<B){let a=pk;while(a>prev&&s[a-1]!=null&&s[a-1]<=s[a]+T&&s[a]>C)a--;let b=i;while(b<s.length-1&&s[b+1]!=null&&s[b+1]<=s[b]+T&&s[b]>C)b++;
       if((pk-a)/fps>=.15&&(b-pk)/fps>=.15)out.push({a,p:pk,b});prev=b;on=0}}
   return{reps:out,range:r}}
 function vel(s,t,i0,i1){const s0=s[i0],s1=s[i1];if(s0==null||s1==null)return null;const ex=s1-s0;if(!ex)return null;let j1=null,j9=null;
@@ -253,10 +253,10 @@ function setStats(set){const v0=set.slice(0,2).map(r=>r.v).filter(v=>v!=null),be
   set.forEach(r=>r.loss=(best&&r.v!=null)?Math.max(0,1-r.v/best):null);
   const tail=set.slice(-2).map(r=>r.loss).filter(l=>l!=null),loss=set.length>=3&&tail.length?tail.reduce((a,b)=>a+b,0)/tail.length:null;
   return{best,loss,rir:rirFromLoss(loss)}}
-function suggest(ex,load,n,rir,step,T,TR){if(!(load>0)||rir==null||!(step>0))return null;const rm=load*(1+(n+rir)/30),f=x=>Math.max(0,Math.floor(x/step+1e-6)*step),rest=ex==='ext'?[120,60]:[180,90];
+function suggest(ex,load,n,rir,step,T,TR){if(!(load>0)||rir==null||!(step>0))return null;const rm=load*(1+(n+rir)/30),f=x=>Math.max(0,Math.floor(x/step+1e-6)*step),rest=PRO[ex]?PRO[ex].rest:ex==='ext'?[120,60]:[180,90];
   const opt=(s,extra)=>{const kg=f(rm/(1+(T+TR+extra)/30)),up=kg+step,ru=Math.floor(30*(rm/up-1)+1e-6)-TR-extra;return{s,kg,alt:ru>=Math.max(1,T-3)&&ru<T?{kg:up,reps:ru}:null}};
   return{rm,warn:n+rir>12,full:opt(rest[0],0),short:opt(rest[1],2)}}
-function report(set,ex,st,t){const R=[],add=(c,x)=>R.push({c,x}),side=set.filter(r=>r.view==='side'),front=set.filter(r=>r.view==='front'),tr=set.filter(r=>r.view==='trans');
+function report(set,ex,st,t){if(PRO[ex])return reportG(set,ex,st,t);const R=[],add=(c,x)=>R.push({c,x}),side=set.filter(r=>r.view==='side'),front=set.filter(r=>r.view==='front'),tr=set.filter(r=>r.view==='trans');
   if(st.loss!=null)add(st.loss>=.4?'alert':'info','Queda de velocidade de '+rd(st.loss*100)+'% no fim da série'+(st.loss>=.4?': perto da falha.':'.'));
   else if(set.length<3)add('info','Com menos de 3 reps não dá pra medir a queda de velocidade.');
   if(ex==='sq'){
@@ -291,7 +291,7 @@ function report(set,ex,st,t){const R=[],add=(c,x)=>R.push({c,x}),side=set.filter
   if(tr.length)add('info',(tr.length>1?'As reps ':'A rep ')+list(tr.map(r=>r.n))+(tr.length>1?' foram contadas':' foi contada')+' durante a troca de posição e ficou fora da análise de ângulos.'.replace('ficou',tr.length>1?'ficaram':'ficou'));
   const lc=set.filter(r=>r.view!=='trans'&&r.cov<.6);if(lc.length)add('info','Articulações escondidas em boa parte do movimento '+reps(lc.map(r=>r.n))+': os ângulos desses trechos foram descartados.');
   return R}
-function keyframes(set,ex){const K=[],add=(i,ti,sub)=>{if(i!=null)K.push({i,ti,sub})};if(!set.length)return K;const f=set[0],l=set[set.length-1];
+function keyframes(set,ex){if(PRO[ex])return keyframesG(set,ex);const K=[],add=(i,ti,sub)=>{if(i!=null)K.push({i,ti,sub})};if(!set.length)return K;const f=set[0],l=set[set.length-1];
   if(ex==='ext'){add(f.a,'Rep 1 · início','posição de partida');const ks=set.filter(r=>r.kneeMin&&r.kneeMin.v!=null);
     if(ks.length){const mn=ks.reduce((a,b)=>b.kneeMin.v<a.kneeMin.v?b:a),mx=ks.reduce((a,b)=>b.kneeMin.v>a.kneeMin.v?b:a);
       add(mn.kneeMin.i,'Rep '+mn.n+' · maior alongamento','joelho a '+rd(mn.kneeMin.v)+'°');if(mx!==mn)add(mx.kneeMin.i,'Rep '+mx.n+' · menor alongamento','joelho a '+rd(mx.kneeMin.v)+'°');
@@ -309,9 +309,71 @@ function keyframes(set,ex){const K=[],add=(i,ti,sub)=>{if(i!=null)K.push({i,ti,s
     const sl=set.filter(r=>r.v!=null).sort((a,b)=>a.v-b.v)[0]||l;add(sl.p+rd((sl.b-sl.p)*.25),'Rep '+sl.n+' · saída do buraco','a rep mais lenta')}
   const out=[];for(const k of K){if(out.length>=6)break;if(out.some(o=>Math.abs(o.i-k.i)<4))continue;out.push(k)}
   return out.sort((a,b)=>a.i-b.i)}
-function run(F,w,h,fps,ex){const P=px(F,w,h),V=views(P,fps,ex).map((v,i)=>F[i].tr&&v?'trans':v),M=metrics(P,V,ex,fps),s=signal(P,M,ex,fps),t=F.map(f=>f.t),d=detect(s,fps,ex),R=repInfo(d.reps,s,t,M,ex,fps),S=splitSets(R,t);
+const PRO={
+  lp:{nm:'Leg press',view:'side',ang:'knee',rh:1,conc:'fall',lo:'fundo',hi:'extensão',show:['knee','hip'],rest:[180,90]},
+  flex:{nm:'Cadeira flexora',view:'side',ang:'knee',rh:1,conc:'rise',lo:'contração',hi:'extensão',show:['knee','hip'],rest:[120,60]},
+  stiff:{nm:'Stiff',view:'side',ang:'hip',rh:1,conc:'fall',lo:'fundo',hi:'em pé',show:['hip','knee'],rest:[180,90]},
+  ht:{nm:'Elevação pélvica',view:'side',ang:'hip',rh:0,conc:'rise',lo:'embaixo',hi:'topo',show:['hip','knee'],rest:[180,90]},
+  sup:{nm:'Supino',view:'side',ang:'elbow',rh:1,conc:'fall',lo:'fundo',hi:'braço estendido',show:['elbow','sh'],rest:[180,90]},
+  pux:{nm:'Puxada',view:'side',ang:'elbow',rh:1,conc:'rise',lo:'contração',hi:'braço estendido',show:['elbow','trunk'],rest:[180,90],sway:15},
+  rem:{nm:'Remada',view:'side',ang:'elbow',rh:1,conc:'rise',lo:'contração',hi:'braço estendido',show:['elbow','trunk'],rest:[180,90],sway:15},
+  rosca:{nm:'Rosca direta',view:'side',ang:'elbow',rh:1,conc:'rise',lo:'contração',hi:'extensão',show:['elbow','sh','trunk'],rest:[120,60],sway:10},
+  dev:{nm:'Desenvolvimento',view:'side',ang:'elbow',rh:1,conc:'fall',lo:'embaixo',hi:'braço estendido',show:['elbow','trunk'],rest:[180,90],sway:10},
+  elev:{nm:'Elevação lateral',view:'front',ang:'abd',rh:0,conc:'rise',lo:'embaixo',hi:'topo',show:['abd'],rest:[120,60]}};
+const NM={knee:'joelho',hip:'quadril',elbow:'cotovelo',sh:'ombro',trunk:'tronco',abd:'braço'};
+function fmG(p,view,pro){if(!p||!view)return null;const o={view,G:1};
+  if(pro.view==='front'){const ab=(h,s2,e)=>p[h].v>=VIS&&p[s2].v>=VIS&&p[e].v>=VIS?ang(p[h],p[s2],p[e]):null;o.abdL=ab(23,11,13);o.abdR=ab(24,12,14);const v=[o.abdL,o.abdR].filter(x=>x!=null);o.abd=v.length?v.reduce((a,b)=>a+b,0)/v.length:null;o.vis=o.abd!=null;return o}
+  const up=pro.ang==='elbow',L=up?p[11].v+p[13].v+p[15].v:p[23].v+p[25].v+p[27].v,R=up?p[12].v+p[14].v+p[16].v:p[24].v+p[26].v+p[28].v,J=L>=R?{s:11,e:13,w:15,h:23,k:25,a:27}:{s:12,e:14,w:16,h:24,k:26,a:28};o.J=J;
+  const g=(a,b,c)=>p[a].v>=VIS&&p[b].v>=VIS&&p[c].v>=VIS?ang(p[a],p[b],p[c]):null;
+  o.knee=g(J.h,J.k,J.a);o.hip=g(J.s,J.h,J.k);o.elbow=g(J.s,J.e,J.w);o.sh=g(J.h,J.s,J.e);
+  o.trunk=(p[J.s].v>=VIS&&p[J.h].v>=VIS)?Math.atan2(Math.abs(p[J.s].x-p[J.h].x),Math.abs(p[J.h].y-p[J.s].y)+1e-6)*180/Math.PI:null;
+  o.vis=o[pro.ang]!=null;return o}
+function frame(p,view,ex){return PRO[ex]?fmG(p,view,PRO[ex]):fm(p,view)}
+function repInfoG(R,s,t,M,pro,fps){const val=m=>m&&m[pro.ang]!=null?(pro.rh?180-m[pro.ang]:m[pro.ang]):null;
+  return R.map((r,n)=>{const cc=pro.conc==='rise'?[r.a,r.p]:[r.p,r.b],o={a:r.a,p:r.p,b:r.b,view:pro.view,cc,v:vel(s,t,cc[0],cc[1]),dur:t[cc[1]]-t[cc[0]]};
+    const w0=n?R[n-1].p:Math.max(0,r.a-rd(fps*1.5));let rv=null,ri=null,pv=null,pi=null;
+    for(let i=w0;i<=r.p;i++){const x=val(M[i]);if(x!=null&&(rv==null||x<rv)){rv=x;ri=i}}
+    for(let i=r.a;i<=r.b;i++){const x=val(M[i]);if(x!=null&&(pv==null||x>pv)){pv=x;pi=i}}
+    const A_=i=>i==null?{v:null,i:null}:{v:M[i][pro.ang],i};const re=A_(ri),pe=A_(pi);
+    if(pro.rh){o.amax=re;o.amin=pe}else{o.amin=re;o.amax=pe}
+    let idx=[];for(let i=r.a;i<=r.b;i++)idx.push(i);o.cov=idx.filter(i=>M[i]&&M[i].vis).length/idx.length;
+    const rng=k=>{const v=idx.map(i=>M[i]&&M[i][k]).filter(x=>x!=null);return v.length?{mn:Math.min(...v),mx:Math.max(...v),imx:idx.find(i=>M[i]&&M[i][k]===Math.max(...v))}:null};
+    o.trR=rng('trunk');o.shR=rng('sh');o.knR=rng('knee');o.hipR=rng('hip');
+    if(pro.view==='front'){const tp=pe.i;o.topL=tp!=null&&M[tp]?M[tp].abdL:null;o.topR=tp!=null&&M[tp]?M[tp].abdR:null}
+    if(pro===PRO.ht&&pe.i!=null&&M[pe.i])o.kneeTop=M[pe.i].knee;
+    return o})}
+function reportG(set,ex,st,t){const pro=PRO[ex],R=[],add=(c,x)=>R.push({c,x});
+  if(st.loss!=null)add(st.loss>=.4?'alert':'info','Queda de velocidade de '+rd(st.loss*100)+'% no fim da série'+(st.loss>=.4?': perto da falha.':'.'));
+  else if(set.length<3)add('info','Com menos de 3 reps não dá pra medir a queda de velocidade.');
+  const nm=NM[pro.ang],mn=set.filter(r=>r.amin.v!=null),mx=set.filter(r=>r.amax.v!=null);
+  if(mn.length){const b=Math.min(...mn.map(r=>r.amin.v)),bad=mn.filter(r=>r.amin.v-b>8),w=Math.max(...mn.map(r=>r.amin.v))-b;
+    if(bad.length)add('alert','No ponto de '+pro.lo+', faltaram até '+rd(w)+'° '+reps(bad.map(r=>r.n))+' (melhor rep: '+nm+' a '+rd(b)+'°).');
+    else add('ok','Ponto de '+pro.lo+' consistente: '+nm+' '+range(mn.map(r=>r.amin.v))+'.')}
+  if(mx.length){const b=Math.max(...mx.map(r=>r.amax.v)),bad=mx.filter(r=>b-r.amax.v>8),w=b-Math.min(...mx.map(r=>r.amax.v));
+    if(bad.length)add('alert','No ponto de '+pro.hi+', faltaram até '+rd(w)+'° '+reps(bad.map(r=>r.n))+' (melhor rep: '+nm+' a '+rd(b)+'°).');
+    else add('ok','Ponto de '+pro.hi+' consistente: '+nm+' '+range(mx.map(r=>r.amax.v))+'.')}
+  if(pro.sway){const sw=set.filter(r=>r.trR&&r.trR.mx-r.trR.mn>pro.sway);if(sw.length)add('alert','Balanço de tronco de até '+rd(Math.max(...sw.map(r=>r.trR.mx-r.trR.mn)))+'° '+reps(sw.map(r=>r.n))+': o tronco está ajudando a mover a carga.');else if(set.some(r=>r.trR))add('ok','Tronco firme durante as reps.')}
+  if(ex==='dev'){const lb=set.filter(r=>r.trR&&r.trR.mx>15);if(lb.length)add('alert','O tronco inclina pra trás até '+rd(Math.max(...lb.map(r=>r.trR.mx)))+'° '+reps(lb.map(r=>r.n))+': atenção à lombar.')}
+  if(ex==='rosca'){const el=set.filter(r=>r.shR&&r.shR.mx>25);if(el.length)add('alert','O cotovelo vai à frente (ombro até '+rd(Math.max(...el.map(r=>r.shR.mx)))+'°) '+reps(el.map(r=>r.n))+': o deltoide está entrando no movimento.')}
+  if(ex==='stiff'){const kn=set.filter(r=>r.knR);if(kn.length){const m=Math.min(...kn.map(r=>r.knR.mn));if(m<145)add('alert','O joelho dobra até '+rd(m)+'°: o stiff está virando agachamento.');else add('ok','Joelhos estáveis: no máximo '+rd(m)+'° de ângulo.')}}
+  if(ex==='lp'){const hp=set.filter(r=>r.hipR);if(hp.length)add('info','No fundo, o quadril fecha até '+rd(Math.min(...hp.map(r=>r.hipR.mn)))+'°. Quanto mais fechado, maior a chance de a pelve sair do encosto: confira no vídeo.')}
+  if(ex==='ht'){const kt=set.map(r=>r.kneeTop).filter(x=>x!=null);if(kt.length){const k=pct(kt,.5);add(Math.abs(k-90)>20?'info':'ok','No topo, o joelho fica em torno de '+rd(k)+'°'+(Math.abs(k-90)>20?': perto de 90° a canela fica na vertical.':'.'))}}
+  if(ex==='elev'){const tp=set.filter(r=>r.topL!=null&&r.topR!=null);if(tp.length){const dL=pct(tp.map(r=>r.topL),.5),dR=pct(tp.map(r=>r.topR),.5);if(Math.abs(dL-dR)>10)add('alert','Um braço sobe mais que o outro: direito a '+rd(dR)+'° e esquerdo a '+rd(dL)+'° no topo.');else add('ok','Braços simétricos no topo: direito a '+rd(dR)+'° e esquerdo a '+rd(dL)+'°.')}}
+  const lc=set.filter(r=>r.cov<.6);if(lc.length)add('info','Articulações escondidas em boa parte do movimento '+reps(lc.map(r=>r.n))+': os ângulos desses trechos foram descartados.');
+  return R}
+function keyframesG(set,ex){const pro=PRO[ex],nm=NM[pro.ang],K=[],add=(i,ti,sub)=>{if(i!=null)K.push({i,ti,sub})};if(!set.length)return K;
+  add(set[0].a,'Rep 1 · início','posição de partida');
+  const ends=(k,lab,best)=>{const v=set.filter(r=>r[k].v!=null);if(!v.length)return;const b=v.reduce((x,y)=>(best>0?y[k].v>x[k].v:y[k].v<x[k].v)?y:x),w=v.reduce((x,y)=>(best>0?y[k].v<x[k].v:y[k].v>x[k].v)?y:x);add(b[k].i,'Rep '+b.n+' · melhor '+lab,nm+' a '+rd(b[k].v)+'°');if(w!==b&&Math.abs(w[k].v-b[k].v)>5)add(w[k].i,'Rep '+w.n+' · pior '+lab,nm+' a '+rd(w[k].v)+'°')};
+  ends('amin',pro.lo,-1);ends('amax',pro.hi,1);
+  if(pro.sway){const sw=set.filter(r=>r.trR).sort((a,b)=>(b.trR.mx-b.trR.mn)-(a.trR.mx-a.trR.mn))[0];if(sw&&sw.trR.mx-sw.trR.mn>pro.sway)add(sw.trR.imx,'Rep '+sw.n+' · balanço do tronco',rd(sw.trR.mx-sw.trR.mn)+'° de variação')}
+  const sl=set.filter(r=>r.v!=null).sort((a,b)=>a.v-b.v)[0];if(sl)add(sl.cc[0]+rd((sl.cc[1]-sl.cc[0])*.3),'Rep '+sl.n+' · rep mais lenta','meio da fase concêntrica');
+  const out=[];for(const k of K){if(out.length>=6)break;if(out.some(o=>Math.abs(o.i-k.i)<4))continue;out.push(k)}return out.sort((a,b)=>a.i-b.i)}
+function runG(F,w,h,fps,ex){const pro=PRO[ex],P=px(F,w,h),V=P.map((p,i)=>p?(F[i].tr?'trans':pro.view):null),M=P.map((p,i)=>V[i]==='trans'?{view:'trans'}:fmG(p,V[i],pro));
+  const raw=M.map(m=>m&&m[pro.ang]!=null?(pro.rh?180-m[pro.ang]:m[pro.ang]):null),s=smooth(fill(raw,rd(fps*.5)),1),t=F.map(f=>f.t),d=detect(s,fps,'ext'),R=repInfoG(d.reps,s,t,M,pro,fps),S=splitSets(R,t);
   S.forEach(set=>set.st=setStats(set));return{P,V,M,s,t,R,S,fps,ex,range:d.range}}
-return{run,report,keyframes,suggest,CON,VIS,fm,liveView,px}})();
+function run(F,w,h,fps,ex){if(PRO[ex])return runG(F,w,h,fps,ex);const P=px(F,w,h),V=views(P,fps,ex).map((v,i)=>F[i].tr&&v?'trans':v),M=metrics(P,V,ex,fps),s=signal(P,M,ex,fps),t=F.map(f=>f.t),d=detect(s,fps,ex),R=repInfo(d.reps,s,t,M,ex,fps),S=splitSets(R,t);
+  S.forEach(set=>set.st=setStats(set));return{P,V,M,s,t,R,S,fps,ex,range:d.range}}
+return{run,report,keyframes,suggest,CON,VIS,fm,liveView,px,frame,PRO,NM}})();
 </script>
 <script>
 {
@@ -322,6 +384,7 @@ let pose=null,ready=false,pending=null,busy=false,playing=false,timer=null,url=n
 let F=[],AN=null,vw=0,vh=0,pfps=30,ex='sq',cur=0;
 const fmtKg=x=>Number.isInteger(x)?String(x):x.toFixed(1).replace('.',',');
 const fmtS=s=>s<60?s+' s':Math.floor(s/60)+' min'+(s%60?' '+s%60+' s':'');
+const HINT=e=>e==='sq'?'Filme de frente, de lado ou os dois, com o aluno inteiro no quadro, do pé à cabeça.':e==='elev'?'Filme de frente, com os dois braços e o quadril à mostra.':['sup','pux','rem','dev','rosca'].includes(e)?'Filme de lado, com ombro, cotovelo, punho e quadril à mostra.':'Filme de lado, com ombro, quadril, joelho e tornozelo à mostra.';
 
 async function initPose(){
   try{
@@ -349,7 +412,12 @@ function draw(c,W,H,f,M,th){
   for(const [a,b] of A.CON){const p=P[a],q=P[b];if(p.v<.3||q.v<.3)continue;const good=p.v>=A.VIS&&q.v>=A.VIS;c.setLineDash(good?[]:[lw*2,lw*2]);c.strokeStyle='rgba(20,20,22,.6)';c.lineWidth=lw+3;line(c,p,q);c.strokeStyle=good?COL.w:COL.low;c.lineWidth=lw;line(c,p,q)}
   c.setLineDash([]);
   for(const k of [11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32]){const p=P[k];if(p.v<.3)continue;c.beginPath();c.arc(p.x,p.y,lw*1.7,0,7);if(p.v>=A.VIS){c.fillStyle=COL.j;c.fill();c.strokeStyle='#141416';c.lineWidth=lw*.6;c.stroke()}else{c.strokeStyle=COL.low;c.lineWidth=lw*.9;c.stroke()}}
-  if(M&&M.view==='side'&&M.S){const s=P[M.S[0]],h=P[M.S[1]],k=P[M.S[2]],a=P[M.S[3]];
+  if(M&&M.G){const pro=A.PRO[ex];if(pro){
+    if(pro.view==='front'){[[11,13,M.abdL,'esq.'],[12,14,M.abdR,'dir.']].forEach(([si,ei,v,nm])=>{if(v==null)return;const el=P[ei],o=P[si===11?12:11],left=P[si].x<o.x;tag(c,left?el.x-lw*6:el.x+lw*6,el.y,'braço '+nm+' '+Math.round(v)+'°',fs,COL.a,left?1:0)})}
+    else{const J=M.J,pt=k=>P[J[k]],V3={knee:['h','k','a'],hip:['s','h','k'],elbow:['s','e','w'],sh:['h','s','e']};
+      pro.show.forEach((k,n)=>{if(k==='trunk'){if(M.trunk==null)return;const s_=pt('s'),h_=pt('h');c.setLineDash([lw*2,lw*2]);c.strokeStyle='rgba(244,242,236,.7)';c.lineWidth=lw*.7;line(c,h_,{x:h_.x,y:h_.y-Math.hypot(s_.x-h_.x,s_.y-h_.y)});c.setLineDash([]);tag(c,s_.x+lw*6,s_.y-fs*1.6,'tronco '+Math.round(M.trunk)+'°',fs,COL.a);return}
+        const v=M[k];if(v==null)return;const [a,b,d]=V3[k].map(pt);arc(c,b,a,d,lw*8,lw);tag(c,n%2?b.x-lw*7:b.x+lw*7,b.y,A.NM[k]+' '+Math.round(v)+'°',fs,COL.a,n%2?1:0)})}}}
+  else if(M&&M.view==='side'&&M.S){const s=P[M.S[0]],h=P[M.S[1]],k=P[M.S[2]],a=P[M.S[3]];
     if(ex==='sq'&&M.trunk!=null){c.setLineDash([lw*2,lw*2]);c.strokeStyle='rgba(244,242,236,.7)';c.lineWidth=lw*.7;line(c,h,{x:h.x,y:h.y-Math.hypot(s.x-h.x,s.y-h.y)});c.setLineDash([]);tag(c,s.x+lw*6,s.y,'tronco '+Math.round(M.trunk)+'°',fs,COL.a)}
     if(M.knee!=null){arc(c,k,h,a,lw*8,lw);tag(c,k.x+lw*7,k.y,'joelho '+Math.round(M.knee)+'°',fs,COL.a)}
     if(M.hip!=null){arc(c,h,s,k,lw*8,lw);tag(c,h.x-lw*7,h.y,'quadril '+Math.round(M.hip)+'°',fs,COL.a,1)}
@@ -399,7 +467,7 @@ async function handle(file){
 }
 async function analyze(){
   AN=A.run(F,vw,vh,pfps,ex);if(hasVid)setupStage();else $('stage').hidden=true;
-  if(!AN.R.length){$('res').hidden=true;if(hasVid){await seek(0);render()}$('err').textContent=ex==='ext'?'Não encontrei repetições. Filme a extensora de lado, com quadril, joelho e tornozelo à mostra.':'Não encontrei repetições. Confira se o aluno aparece inteiro, do pé à cabeça, durante a série.';return}
+  if(!AN.R.length){$('res').hidden=true;if(hasVid){await seek(0);render()}$('err').textContent='Não encontrei repetições. '+HINT(ex);return}
   $('ptxt').textContent='Montando os frames-chave…';cur=AN.S.length-1;await renderSet();
 }
 
@@ -464,7 +532,7 @@ async function liveLoop(){if(looping)return;looping=true;
     await new Promise(r=>requestAnimationFrame(r))}
   looping=false}
 function liveDraw(p){const W=lv.width,H=lv.height,fs=Math.max(14,Math.round(W/22));lcx.drawImage(camv,0,0,W,H);
-  if(p){const P=A.px([{p}],vw,vh)[0],v=swap?'trans':A.liveView(P,ex);draw(lcx,W,H,{p},A.fm(P,v),false)}
+  if(p){const P=A.px([{p}],vw,vh)[0],v=swap?'trans':A.liveView(P,ex);draw(lcx,W,H,{p},A.frame(P,v,ex),false)}
   else tag(lcx,W/2,H/2,'procurando o aluno…',fs,COL.w,.5);
   if(recOn){const S=AN&&AN.S.length?AN.S:null,set=S?S[S.length-1]:null,last=set?set[set.length-1]:null;
     tag(lcx,8,fs*1.1,'gravando'+(S&&S.length>1?' · série '+S.length:'')+' · reps '+(set?set.length:0),fs,COL.w,0);
@@ -501,7 +569,7 @@ vid.addEventListener('ended',()=>{stop();render()});
 $('spd').addEventListener('click',()=>{const r=[1,.5,.25],n=r[(r.indexOf(vid.playbackRate)+1)%3]||1;vid.playbackRate=n;$('spd').textContent=String(n).replace('.',',')+'×'});
 ['kg','step','tr','trir','rir'].forEach(id=>{$(id).addEventListener('change',opts);$(id).addEventListener('input',opts)});
 $('rir').addEventListener('change',()=>{if(AN&&AN.S.length)$('mRir').textContent=$('rir').value==='4'?'4+':$('rir').value});
-$('ex').addEventListener('change',async()=>{ex=$('ex').value;if(F.length&&!busy){busy=true;$('err').textContent='';try{await analyze()}catch(e){$('err').textContent='Algo deu errado na análise.'}busy=false}});
+$('ex').addEventListener('change',async()=>{$('exHint').textContent=HINT($('ex').value);ex=$('ex').value;if(F.length&&!busy){busy=true;$('err').textContent='';try{await analyze()}catch(e){$('err').textContent='Algo deu errado na análise.'}busy=false}});
 $('copy').addEventListener('click',async()=>{
   if(!AN||!AN.S.length){$('cpm').textContent='Analise um vídeo primeiro.';return}
   const set=AN.S[cur],L=['Análise de movimento · '+$('ex').selectedOptions[0].text+(AN.S.length>1?' · série '+(cur+1):''),'Carga: '+$('kg').value+' kg · '+set.length+' reps · queda de velocidade: '+$('mLoss').textContent+' · reserva: '+$('rir').value+' · 1RM estimado: '+$('m1rm').textContent,''];
