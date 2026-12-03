@@ -1,11 +1,12 @@
 ANÁLISE DE MOVIMENTO (versão 1)
 
 O que faz
-- Você grava (ou escolhe) o vídeo de uma série de agachamento ou de cadeira extensora.
+- Câmera ao vivo: o esqueleto e os ângulos aparecem em tempo real durante a execução, com a contagem de reps e a velocidade da última rep na tela. Ao encerrar a série, o app escolhe os frames-chave e faz o relatório.
+- Também dá pra gravar (ou escolher) o vídeo de uma série de agachamento ou de cadeira extensora.
 - O app encontra o aluno no vídeo, desenha o esqueleto e mede os ângulos.
 - Ele conta as reps, mede a velocidade de cada uma e mostra a queda de velocidade.
 - No fim, monta os frames-chave e o relatório, estima o 1RM e sugere a próxima série (carga + descanso), já respeitando o degrau da máquina.
-- No agachamento, dá pra começar filmando de frente e terminar de lado: ele percebe a troca e, enquanto a câmera se mexe, só conta as reps.
+- No agachamento, dá pra começar filmando de frente e terminar de lado: ao vivo, toque em "Vou trocar de posição" enquanto muda o celular de lugar, e o app só conta as reps nesse trecho.
 - Tudo é processado no próprio aparelho. O vídeo não é enviado pra lugar nenhum.
 
 Como colocar no ar
@@ -24,7 +25,6 @@ Dicas de gravação
 - Extensora: sempre de lado, com quadril, joelho e tornozelo à mostra.
 
 Limites desta versão
-- Analisa vídeo gravado (ainda não ao vivo).
 - Exercícios: agachamento e cadeira extensora.
 - A reserva (RIR) é estimada pela queda de velocidade e pode ser ajustada na tela.
 - São estimativas pra orientar o treino, não laudo biomecânico.
