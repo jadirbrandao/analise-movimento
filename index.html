@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Análise de movimento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ferramenta de treino, direta e técnica, sem enfeite
+   IDEA: a ficha de avaliação de um laboratório de biomecânica, no bolso
+   PICTURE: o próprio vídeo do aluno, com o esqueleto e os ângulos desenhados por cima
+   COLOUR and TYPE: branco e grafite; azul nas articulações, âmbar nos ângulos, magenta nos alertas; números em Barlow Semi Condensed
+   LAYOUT: uma coluna; configuração, vídeo, números, relatório e próxima série, nessa ordem */
+:root{color-scheme:light dark;--bg:#fff;--ink:#121417;--mut:#596068;--line:#e2e4e7;--card:#f3f4f5;--blue:#0a5fd8;--amb:#a35f00;--alert:#c8004a;--ok:#0b7a3e}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1113;--ink:#f1f2f0;--mut:#a2a8af;--line:#2b2f34;--card:#181b1f;--blue:#5aa2ff;--amb:#ffb020;--alert:#ff5a8f;--ok:#43d389}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1113;--ink:#f1f2f0;--mut:#a2a8af;--line:#2b2f34;--card:#181b1f;--blue:#5aa2ff;--amb:#ffb020;--alert:#ff5a8f;--ok:#43d389}
+:root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.n{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;font-weight:700}
+h1{font-size:clamp(32px,7vw,44px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
+h2{font-size:22px;line-height:1.15;margin:0 0 10px}
+p{margin:0 0 12px}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(4vw,14px) 56px}
+.mut{color:var(--mut)}.sm{font-size:14px}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.card{background:var(--card);border-radius:14px;padding:16px}
+section{margin-top:24px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.chip{font-size:14px;padding:4px 10px;border-radius:99px;background:var(--card);white-space:nowrap}
+</style>
+<header class="top">
+<div><h1>Análise de movimento</h1><p class="mut">Grave a série. O app conta as reps, mede os ângulos e a velocidade de cada uma, e sugere a próxima série.</p></div>
+<span class="chip" id="st" role="status">Modelo: carregando…</span>
+</header>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.f label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.f select,.f input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px}
+.vid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.vid label{position:relative;overflow:hidden}
+.vid input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+</style>
+<section class="card" aria-labelledby="h-cfg">
+<h2 id="h-cfg">Série</h2>
+<div class="grid">
+<div class="f"><label for="ex">Exercício</label><select id="ex"><option value="sq">Agachamento</option><option value="ext">Cadeira extensora</option></select></div>
+<div class="f"><label for="kg">Carga (kg)</label><input id="kg" type="number" inputmode="decimal" min="0" step="0.5" value="60"></div>
+<div class="f"><label for="step">Degrau da carga (kg)</label><select id="step"><option>1</option><option>2</option><option>2.5</option><option selected>5</option><option>10</option></select></div>
+<div class="f"><label for="fps">Precisão</label><select id="fps"><option value="30">Normal</option><option value="15">Rápida</option></select></div>
+<div class="f"><label for="tr">Reps da próxima série</label><input id="tr" type="number" inputmode="numeric" min="1" max="30" value="8"></div>
+<div class="f"><label for="trir">Reserva desejada</label><select id="trir"><option value="0">0 (até a falha)</option><option value="1">1 rep</option><option value="2" selected>2 reps</option><option value="3">3 reps</option><option value="4">4 reps</option></select></div>
+</div>
+<div class="vid">
+<label class="btn pri">Gravar vídeo<input id="rec" type="file" accept="video/*" capture="environment"></label>
+<label class="btn">Escolher vídeo<input id="pick" type="file" accept="video/*"></label>
+</div>
+<p class="sm mut" style="margin:12px 0 0">Celular parado, de preferência no tripé, na altura do quadril e com o aluno inteiro no quadro. No agachamento dá pra começar de frente e terminar de lado: o app percebe a troca sozinho e, enquanto você muda de lugar, só conta as reps.</p>
+<p id="err" class="sm" role="alert" style="color:var(--alert);margin:8px 0 0"></p>
+</section>
+
+<style>
+.pb{height:10px;border-radius:99px;background:var(--card);overflow:hidden}
+.pb i{display:block;height:100%;width:0;background:var(--blue)}
+</style>
+<section id="prog" hidden>
+<p id="ptxt" class="sm">Analisando…</p>
+<div class="pb"><i id="bar"></i></div>
+</section>
+
+<style>
+.cvw{background:#000;border-radius:14px;overflow:hidden;display:flex;justify-content:center}
+#cv{display:block;max-width:100%;max-height:72vh;width:auto;height:auto}
+.ctl{display:flex;align-items:center;gap:10px;margin-top:10px}
+.ctl input{flex:1;accent-color:var(--blue);min-height:44px}
+.reps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.reps button{min-height:40px;min-width:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:14px;cursor:pointer}
+.reps em{font-style:normal;font-size:13px;color:var(--mut);margin-left:4px}
+.leg{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:10px}
+.leg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--c);border:2px solid var(--b,transparent)}
+</style>
+<section id="stage" hidden>
+<div class="cvw"><canvas id="cv" width="360" height="640"></canvas></div>
+<div class="ctl"><button class="btn" id="play">Tocar</button><input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Posição do vídeo"><button class="btn" id="spd" aria-label="Velocidade de reprodução">1×</button></div>
+<div class="reps" id="reps" aria-label="Ir para a repetição"></div>
+<div class="leg"><span style="--c:#2E8BFF">articulação confiável</span><span style="--c:transparent;--b:#9AA0A6">escondida, fora da conta</span><span style="--c:#FFB020">ângulo</span><span style="--c:#FF4D86">alerta</span></div>
+</section>
+
+<style>
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.mt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mt div{background:var(--card);border-radius:12px;padding:12px 14px}
+.mt small{display:block;font-size:13px;color:var(--mut)}
+.mt b{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-size:clamp(26px,7vw,34px);line-height:1.1;font-weight:700;white-space:nowrap}
+.vb{display:flex;align-items:flex-end;gap:6px;height:140px;margin-top:8px}
+.vb div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:13px;color:var(--mut);gap:4px}
+.vb i{display:block;width:100%;max-width:44px;border-radius:6px 6px 0 0}
+.kf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kf button{all:unset;cursor:pointer;display:block;border-radius:12px;overflow:hidden;background:var(--card)}
+.kf button:focus-visible{outline:3px solid var(--blue)}
+.kf img{display:block;width:100%;height:auto;background:#000}
+.kf b{display:block;padding:8px 10px 0;font-size:14px;line-height:1.3}
+.kf small{display:block;padding:2px 10px 10px;font-size:13px;color:var(--mut)}
+.rp{list-style:none;padding:0;margin:0}
+.rp li{padding:10px 0 10px 20px;border-top:1px solid var(--line);position:relative}
+.rp li::before{content:"";position:absolute;left:0;top:19px;width:9px;height:9px;border-radius:50%;background:var(--c,var(--mut))}
+.op{display:grid;gap:10px;margin-top:12px}
+.op button{flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;text-align:left}
+</style>
+<section id="res" hidden>
+<div class="tabs" id="sets"></div>
+<div class="mt">
+<div><small>Reps</small><b id="mReps">–</b></div>
+<div><small>Queda de velocidade</small><b id="mLoss">–</b></div>
+<div><small>Reserva estimada</small><b id="mRir">–</b></div>
+<div><small>1RM estimado</small><b id="m1rm">–</b></div>
+</div>
+<h2 style="margin-top:24px">Velocidade de cada rep</h2>
+<p class="sm mut">Comparada com a rep mais rápida do início da série. Barra âmbar: queda acima de 25%.</p>
+<div class="vb" id="vb"></div>
+<h2 style="margin-top:24px">Frames-chave</h2>
+<div class="kf" id="kf"></div>
+<h2 style="margin-top:24px">Relatório</h2>
+<ul class="rp" id="rp"></ul>
+<div class="card" style="margin-top:20px">
+<h2>Próxima série</h2>
+<div class="f" style="max-width:240px"><label for="rir">Reserva na última rep</label><select id="rir"></select></div>
+<p class="sm mut" id="rirNote" style="margin-top:6px"></p>
+<div class="op" id="opts"></div>
+<p id="cd" class="n" style="font-size:26px;line-height:1.2;margin:14px 0 0" aria-live="polite"></p>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center"><button class="btn" id="copy">Copiar relatório</button><span id="cpm" class="sm mut"></span></div>
+</section>
+
+<p class="sm mut" style="margin-top:32px">Estimativas pra orientar o treino, não laudo biomecânico: com uma câmera, o app mede o ângulo projetado no plano da imagem. O vídeo é processado no próprio aparelho e não é enviado pra lugar nenhum.</p>
+</div>
+<video id="vid" muted playsinline preload="auto" style="position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
+<script src="pose/pose.js"></script>
+<script id="analysis">
+window.A=(()=>{
+const VIS=.5,CON=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[27,31],[28,30],[30,32],[28,32]];
+const d2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,v:Math.min(a.v,b.v)});
+const rd=Math.round;
+function ang(a,b,c){const x1=a.x-b.x,y1=a.y-b.y,x2=c.x-b.x,y2=c.y-b.y,n=Math.hypot(x1,y1)*Math.hypot(x2,y2);if(!n)return null;return Math.acos(Math.max(-1,Math.min(1,(x1*x2+y1*y2)/n)))*180/Math.PI}
+function pct(arr,p){const a=arr.filter(v=>v!=null&&isFinite(v)).sort((x,y)=>x-y);if(!a.length)return null;return a[Math.round(p*(a.length-1))]}
+function smooth(s,w){const n=s.length,o=new Array(n).fill(null);for(let i=0;i<n;i++){if(s[i]==null)continue;let t=0,c=0;for(let j=Math.max(0,i-w);j<=Math.min(n-1,i+w);j++)if(s[j]!=null){t+=s[j];c++}o[i]=t/c}return o}
+function fill(s,g){const o=s.slice();let l=-1;for(let i=0;i<o.length;i++){if(o[i]==null)continue;if(l>=0&&i-l>1&&i-l-1<=g)for(let k=l+1;k<i;k++)o[k]=o[l]+(o[i]-o[l])*(k-l)/(i-l);l=i}return o}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' e '+a[a.length-1]}
+function reps(a){return (a.length>1?'nas reps ':'na rep ')+list(a)}
+function range(a){const x=rd(Math.min(...a)),y=rd(Math.max(...a));return x===y?'em '+x+'° em todas as reps':'entre '+x+'° e '+y+'°'}
+function px(F,w,h){return F.map(f=>f.p?f.p.map(q=>({x:q.x*w,y:q.y*h,z:(q.z||0)*w,v:q.v})):null)}
+function views(P,fps,ex){
+  if(ex==='ext')return P.map(p=>p?'side':null);
+  const am=P.map(p=>p&&p[27].v>=.3&&p[28].v>=.3?mid(p[27],p[28]):null),hd=P.map(p=>p?Math.abs(mid(p[27],p[28]).y-mid(p[23],p[24]).y):null),q=rd(fps*.25),L=rd(fps*3);
+  const ratio=P.map(p=>{if(!p)return null;const tl=d2(mid(p[11],p[12]),mid(p[23],p[24]));return tl<1?null:d2(p[11],p[12])/tl}),fT=Math.max(.38,.78*(pct(ratio.filter(r=>r!=null&&r>=.38),.5)||0));
+  const raw=P.map((p,i)=>{if(!p||ratio[i]==null)return null;
+    if(am[i]){let leg=0;for(let j=Math.max(0,i-L);j<=Math.min(P.length-1,i+L);j++)if(hd[j]!=null&&hd[j]>leg)leg=hd[j];
+      for(let j=Math.max(0,i-q);j<=Math.min(P.length-1,i+q);j++)if(am[j]&&d2(am[i],am[j])>.06*leg)return 'trans'}
+    const r=ratio[i];return r>=fT?'front':r<=.18?'side':'trans'});
+  const w=Math.max(1,rd(fps*.4)),out=raw.map((_,i)=>{const c={front:0,side:0,trans:0};let any=0;for(let j=Math.max(0,i-w);j<=Math.min(raw.length-1,i+w);j++)if(raw[j]){c[raw[j]]++;any=1}return any?['front','side','trans'].sort((a,b)=>c[b]-c[a])[0]:null});
+  let i=0;while(i<out.length){let j=i;while(j<out.length&&out[j]===out[i])j++;if((out[i]==='front'||out[i]==='side')&&j-i<fps&&!(i===0&&j===out.length))for(let k=i;k<j;k++)out[k]='trans';i=j}
+  return out}
+function metrics(P,V,ex,fps){
+  const M=P.map((p,i)=>{if(!p||!V[i])return null;const o={view:V[i]};
+    if(o.view==='side'){const l=p[23].v+p[25].v+p[27].v,r=p[24].v+p[26].v+p[28].v,S=l>=r?[11,23,25,27,31]:[12,24,26,28,32],s=p[S[0]],h=p[S[1]],k=p[S[2]],a=p[S[3]],ft=p[S[4]];
+      o.S=S;o.thigh=(h.v>=VIS&&k.v>=VIS)?d2(h,k):null;
+      o.knee=(h.v>=VIS&&k.v>=VIS&&a.v>=VIS)?ang(h,k,a):null;
+      o.hip=(s.v>=VIS&&h.v>=VIS&&k.v>=VIS)?ang(s,h,k):null;
+      o.trunk=(s.v>=VIS&&h.v>=VIS)?Math.atan2(Math.abs(s.x-h.x),Math.max(1e-6,h.y-s.y))*180/Math.PI:null;
+      o.ankle=(k.v>=VIS&&a.v>=VIS&&ft.v>=VIS)?ang(k,a,ft):null;
+      o.hipY=h.v>=VIS?h.y:null;o.vis=o.knee!=null}
+    else if(o.view==='front'){const fl=Math.sign(p[23].x-p[24].x)||1;
+      const val=(hi,ki,ai,md)=>{const h=p[hi],k=p[ki],a=p[ai];if(h.v<VIS||k.v<VIS||a.v<VIS||Math.abs(a.y-h.y)<1)return null;if(k.y-h.y<.35*(a.y-k.y))return null;const xl=h.x+(a.x-h.x)*(k.y-h.y)/(a.y-h.y),g=ang(h,k,a);if(g==null||180-g>40)return null;return (k.x-xl)*md>0?180-g:-(180-g)};
+      o.valL=val(23,25,27,-fl);o.valR=val(24,26,28,fl);o.vis=[23,24,25,26,27,28].every(j=>p[j].v>=VIS);
+      const hm=mid(p[23],p[24]),am=mid(p[27],p[28]),bw=Math.abs(p[27].x-p[28].x),sh=bw>4?(hm.x-am.x)/bw*100*fl:null;
+      o.shift=(hm.v>=VIS&&am.v>=VIS&&sh!=null&&Math.abs(sh)<=50)?sh:null}
+    return o});
+  const w=rd(fps*2);
+  for(let i=0;i<M.length;i++){const m=M[i];if(!m||m.thigh==null)continue;const arr=[];for(let j=Math.max(0,i-w);j<=Math.min(M.length-1,i+w);j++)if(M[j]&&M[j].thigh!=null)arr.push(M[j].thigh);const md=pct(arr,.5);if(md&&Math.abs(m.thigh/md-1)>.3){m.knee=m.hip=m.ankle=null;m.bad=1}}
+  return M}
+function signal(P,M,ex,fps){const g=rd(fps*.5);
+  if(ex==='ext')return smooth(fill(M.map(m=>m&&m.knee!=null?m.knee:null),g),1);
+  const hd=P.map(p=>{if(!p)return null;const h=mid(p[23],p[24]),a=mid(p[27],p[28]);return(h.v<.3||a.v<.3)?null:a.y-h.y});
+  const sm=smooth(fill(hd,g),2),w=rd(fps*3);
+  return sm.map((v,i)=>{if(v==null)return null;let mx=0;for(let j=Math.max(0,i-w);j<=Math.min(sm.length-1,i+w);j++)if(sm[j]!=null&&sm[j]>mx)mx=sm[j];return mx>0?1-v/mx:null})}
+function detect(s,fps,ex){const v=s.filter(x=>x!=null);if(v.length<fps)return{reps:[],range:0};
+  const lo=pct(v,.05),hi=pct(v,.95),r=hi-lo;if(r<(ex==='ext'?25:.1))return{reps:[],range:r};
+  const A=lo+.6*r,B=lo+.3*r,C=lo+.12*r,out=[];let on=0,pk=0,prev=0;
+  for(let i=0;i<s.length;i++){const x=s[i];if(x==null)continue;
+    if(!on){if(x>A){on=1;pk=i}continue}
+    if(x>s[pk])pk=i;
+    if(x<B){let a=pk;while(a>prev&&s[a-1]!=null&&s[a-1]<=s[a]&&s[a]>C)a--;let b=i;while(b<s.length-1&&s[b+1]!=null&&s[b+1]<=s[b]&&s[b]>C)b++;
+      if((pk-a)/fps>=.15&&(b-pk)/fps>=.15)out.push({a,p:pk,b});prev=b;on=0}}
+  return{reps:out,range:r}}
+function vel(s,t,i0,i1){const s0=s[i0],s1=s[i1];if(s0==null||s1==null)return null;const ex=s1-s0;if(!ex)return null;let j1=null,j9=null;
+  for(let i=i0;i<=i1;i++){if(s[i]==null)continue;const f=(s[i]-s0)/ex;if(j1==null&&f>=.1)j1=i;if(f>=.9){j9=i;break}}
+  if(j1==null||j9==null||t[j9]<=t[j1])return null;return Math.abs(.8*ex)/(t[j9]-t[j1])}
+function repInfo(R,s,t,M,ex,fps){return R.map((r,n)=>{const idx=[];for(let i=r.a;i<=r.b;i++)idx.push(i);
+  const c={front:0,side:0,trans:0};idx.forEach(i=>{if(M[i]&&M[i].view in c)c[M[i].view]++});
+  const top=['side','front','trans'].sort((x,y)=>c[y]-c[x])[0],view=ex==='ext'?'side':c[top]>=.7*idx.length?top:'trans';
+  const cc=ex==='ext'?[r.a,r.p]:[r.p,r.b],o={a:r.a,p:r.p,b:r.b,view,cc,v:vel(s,t,cc[0],cc[1]),dur:t[cc[1]]-t[cc[0]]};
+  const pick=(k,d)=>{let b=null,bi=null;for(const i of idx){const m=M[i];if(!m||m[k]==null)continue;if(b==null||(d>0?m[k]>b:m[k]<b)){b=m[k];bi=i}}return{v:b,i:bi}};
+  o.cov=idx.filter(i=>M[i]&&M[i].vis).length/idx.length;
+  if(view==='side'){o.kneeMin=pick('knee',-1);o.kneeMax=pick('knee',1);o.trunk=pick('trunk',1);o.hipMin=pick('hip',-1);o.ankleMin=pick('ankle',-1);
+    if(ex==='ext'){const w0=n?R[n-1].p:Math.max(0,r.a-rd(fps*1.5));let mn=null,mi=null;for(let i=w0;i<=r.p;i++){const m=M[i];if(m&&m.knee!=null&&(mn==null||m.knee<mn)){mn=m.knee;mi=i}}if(mn!=null)o.kneeMin={v:mn,i:mi};
+      let sm=null;for(let i=w0;i<=r.p;i++)if(s[i]!=null&&(sm==null||s[i]<sm))sm=s[i];if(sm!=null){let c=0;for(let i=w0;i<=r.p;i++)if(s[i]!=null&&s[i]<=sm+3)c++;o.dwell=c/fps}
+      const hy=[],th=[],ha=[];for(let i=cc[0];i<=cc[1];i++){const m=M[i];if(!m)continue;if(m.hipY!=null)hy.push(m.hipY);if(m.thigh!=null)th.push(m.thigh);if(m.hip!=null)ha.push(m.hip)}
+      const h0=M[r.a]&&M[r.a].hipY!=null?M[r.a].hipY:pct(hy,.9),tl=pct(th,.5);o.lift=(hy.length&&tl&&h0!=null)?Math.max(0,(h0-Math.min(...hy))/tl):null;o.hipAng=pct(ha,.5)}}
+  if(view==='front'){o.valL=pick('valL',1);o.valR=pick('valR',1);let b=null,bi=null;for(const i of idx){const m=M[i];if(!m||m.shift==null)continue;if(b==null||Math.abs(m.shift)>Math.abs(b)){b=m.shift;bi=i}}o.shift={v:b,i:bi}}
+  return o})}
+function splitSets(R,t){const S=[];R.forEach((r,i)=>{if(!i||t[r.a]-t[R[i-1].b]>15)S.push([]);S[S.length-1].push(r)});S.forEach(s=>s.forEach((r,i)=>r.n=i+1));return S}
+function rirFromLoss(l){return l==null?null:l<.1?4:l<.2?3:l<.3?2:l<.4?1:0}
+function setStats(set){const v0=set.slice(0,2).map(r=>r.v).filter(v=>v!=null),best=v0.length?Math.max(...v0):null;
+  set.forEach(r=>r.loss=(best&&r.v!=null)?Math.max(0,1-r.v/best):null);
+  const tail=set.slice(-2).map(r=>r.loss).filter(l=>l!=null),loss=set.length>=3&&tail.length?tail.reduce((a,b)=>a+b,0)/tail.length:null;
+  return{best,loss,rir:rirFromLoss(loss)}}
+function suggest(ex,load,n,rir,step,T,TR){if(!(load>0)||rir==null||!(step>0))return null;const rm=load*(1+(n+rir)/30),f=x=>Math.max(0,Math.floor(x/step+1e-6)*step),rest=ex==='ext'?[120,60]:[180,90];
+  const opt=(s,extra)=>{const kg=f(rm/(1+(T+TR+extra)/30)),up=kg+step,ru=Math.floor(30*(rm/up-1)+1e-6)-TR-extra;return{s,kg,alt:ru>=Math.max(1,T-3)&&ru<T?{kg:up,reps:ru}:null}};
+  return{rm,warn:n+rir>12,full:opt(rest[0],0),short:opt(rest[1],2)}}
+function report(set,ex,st,t){const R=[],add=(c,x)=>R.push({c,x}),side=set.filter(r=>r.view==='side'),front=set.filter(r=>r.view==='front'),tr=set.filter(r=>r.view==='trans');
+  if(st.loss!=null)add(st.loss>=.4?'alert':'info','Queda de velocidade de '+rd(st.loss*100)+'% no fim da série'+(st.loss>=.4?': perto da falha.':'.'));
+  else if(set.length<3)add('info','Com menos de 3 reps não dá pra medir a queda de velocidade.');
+  if(ex==='sq'){
+    if(side.length){const ks=side.filter(r=>r.kneeMin.v!=null),ts=side.filter(r=>r.trunk.v!=null);
+      if(ks.length>=2){const k1=ks[0].kneeMin.v,kL=ks[ks.length-1].kneeMin.v;
+        if(kL-k1>8)add('alert','Perdeu profundidade no fim: no fundo, o joelho foi de '+rd(k1)+'° (rep '+ks[0].n+') pra '+rd(kL)+'° (rep '+ks[ks.length-1].n+').');
+        else add('ok','Profundidade estável: no fundo, o joelho ficou '+range(ks.map(r=>r.kneeMin.v))+'.')}
+      else if(ks.length===1)add('info','Só uma rep de lado: joelho a '+rd(ks[0].kneeMin.v)+'° no fundo.');
+      if(ts.length>=2){const a=ts[0].trunk.v,b=ts[ts.length-1].trunk.v;
+        if(b-a>5)add('alert','O tronco inclinou '+rd(b-a)+'° a mais no fim ('+rd(a)+'° → '+rd(b)+'°): a fadiga apareceu primeiro no tronco.');
+        else add('ok','Tronco estável: inclinação máxima '+range(ts.map(r=>r.trunk.v))+'.')}}
+    else add('info','Sem trecho de lado: inclinação do tronco e profundidade não foram avaliadas.');
+    if(front.length){const vv=front.map(r=>({n:r.n,L:Math.max(0,r.valL.v||0),R:Math.max(0,r.valR.v||0),iL:r.valL.i,iR:r.valR.i,cc:r.cc})),bad=vv.filter(x=>Math.max(x.L,x.R)>10),mL=Math.max(...vv.map(x=>x.L)),mR=Math.max(...vv.map(x=>x.R));
+      if(bad.length){let up=0;bad.forEach(x=>{const i=x.L>=x.R?x.iL:x.iR;if(i!=null&&i>=x.cc[0]&&i<=x.cc[1])up++});
+        add('alert','Valgo acima de 10° '+reps(bad.map(x=>x.n))+', principalmente '+(up>=bad.length/2?'na subida':'na descida')+'. Pico: '+rd(mR)+'° no joelho direito e '+rd(mL)+'° no esquerdo.')}
+      else add('ok','Joelhos alinhados de frente: valgo máximo de '+rd(Math.max(mL,mR))+'°.');
+      if(Math.abs(mL-mR)>5&&Math.max(mL,mR)>6)add('info','Assimetria: o joelho '+(mR>mL?'direito':'esquerdo')+' entra mais.');
+      const sh=front.filter(r=>r.shift.v!=null).sort((a,b)=>Math.abs(b.shift.v)-Math.abs(a.shift.v))[0];
+      if(sh){const s=sh.shift.v;if(Math.abs(s)>8)add('alert','O quadril desloca até '+rd(Math.abs(s))+'% da base pra '+(s>0?'esquerda':'direita')+' do aluno (rep '+sh.n+').');else add('ok','Quadril centralizado: desvio lateral máximo de '+rd(Math.abs(s))+'% da base.')}}
+    else add('info','Sem trecho de frente: valgo e desvio lateral do quadril não foram avaliados.')}
+  else{const ks=set.filter(r=>r.kneeMin&&r.kneeMin.v!=null);
+    if(ks.length){const best=Math.min(...ks.map(r=>r.kneeMin.v)),bad=ks.filter(r=>r.kneeMin.v-best>8),worst=Math.max(...ks.map(r=>r.kneeMin.v))-best;
+      if(bad.length)add('alert','Amplitude no alongamento: '+reps(bad.map(r=>r.n))+' faltaram até '+rd(worst)+'° pra chegar no ponto da rep mais longa ('+rd(best)+'°).');
+      else add('ok','Alongamento consistente: todas as reps chegaram a até '+rd(worst)+'° do ponto mais longo ('+rd(best)+'°).');
+      const tp=ks.filter(r=>r.kneeMax.v!=null);if(tp.length){const bt=Math.max(...tp.map(r=>r.kneeMax.v)),b2=tp.filter(r=>bt-r.kneeMax.v>8);
+        if(b2.length)add('alert','Extensão incompleta '+reps(b2.map(r=>r.n))+': faltaram até '+rd(bt-Math.min(...b2.map(r=>r.kneeMax.v)))+'° no topo.');
+        else add('ok','Extensão regular no topo: até '+rd(bt)+'°.')}}
+    const lf=set.filter(r=>r.lift!=null&&r.lift>.06);if(lf.length)add('alert','O quadril sai do banco '+reps(lf.map(r=>r.n))+': compensação quando a carga pesa.');
+    const np=set.filter((r,i)=>i>0&&r.dwell!=null&&r.dwell<.25).map(r=>r.n);
+    if(np.length)add('info','Virada rápida no alongamento antes '+(np.length>1?'das reps ':'da rep ')+list(np)+': confira se a placa está dando rebote.');
+    const ha=set.map(r=>r.hipAng).filter(x=>x!=null);if(ha.length)add('info','Ângulo do quadril no banco: cerca de '+rd(pct(ha,.5))+'°. Anote pra repetir a regulagem do encosto.')}
+  if(tr.length)add('info',(tr.length>1?'As reps ':'A rep ')+list(tr.map(r=>r.n))+(tr.length>1?' foram contadas':' foi contada')+' durante a troca de posição e ficou fora da análise de ângulos.'.replace('ficou',tr.length>1?'ficaram':'ficou'));
+  const lc=set.filter(r=>r.view!=='trans'&&r.cov<.6);if(lc.length)add('info','Articulações escondidas em boa parte do movimento '+reps(lc.map(r=>r.n))+': os ângulos desses trechos foram descartados.');
+  return R}
+function keyframes(set,ex){const K=[],add=(i,ti,sub)=>{if(i!=null)K.push({i,ti,sub})};if(!set.length)return K;const f=set[0],l=set[set.length-1];
+  if(ex==='ext'){add(f.a,'Rep 1 · início','posição de partida');const ks=set.filter(r=>r.kneeMin&&r.kneeMin.v!=null);
+    if(ks.length){const mn=ks.reduce((a,b)=>b.kneeMin.v<a.kneeMin.v?b:a),mx=ks.reduce((a,b)=>b.kneeMin.v>a.kneeMin.v?b:a);
+      add(mn.kneeMin.i,'Rep '+mn.n+' · maior alongamento','joelho a '+rd(mn.kneeMin.v)+'°');if(mx!==mn)add(mx.kneeMin.i,'Rep '+mx.n+' · menor alongamento','joelho a '+rd(mx.kneeMin.v)+'°');
+      const tp=ks.filter(r=>r.kneeMax.v!=null);if(tp.length){const a=tp.reduce((x,y)=>y.kneeMax.v>x.kneeMax.v?y:x),b=tp.reduce((x,y)=>y.kneeMax.v<x.kneeMax.v?y:x);add(a.kneeMax.i,'Rep '+a.n+' · extensão máxima','joelho a '+rd(a.kneeMax.v)+'°');if(b!==a)add(b.kneeMax.i,'Rep '+b.n+' · pior extensão','joelho a '+rd(b.kneeMax.v)+'°')}}
+    const lf=set.filter(r=>r.lift!=null).sort((a,b)=>b.lift-a.lift)[0];if(lf&&lf.lift>.06)add(lf.p,'Rep '+lf.n+' · quadril saindo do banco','compensação');
+    add(l.p,'Rep '+l.n+' · topo da última','fim da série')}
+  else{const sd=set.filter(r=>r.view==='side'),fr=set.filter(r=>r.view==='front');
+    add(f.a,'Rep 1 · início',f.view==='front'?'base e simetria':'postura de partida');
+    if(fr.length){const L=fr.filter(r=>r.valL.v!=null).sort((a,b)=>b.valL.v-a.valL.v)[0],R=fr.filter(r=>r.valR.v!=null).sort((a,b)=>b.valR.v-a.valR.v)[0];
+      if(R)add(R.valR.i,'Rep '+R.n+' · pico de valgo dir.',rd(Math.max(0,R.valR.v))+'°');if(L)add(L.valL.i,'Rep '+L.n+' · pico de valgo esq.',rd(Math.max(0,L.valL.v))+'°');
+      const S=fr.filter(r=>r.shift.v!=null).sort((a,b)=>Math.abs(b.shift.v)-Math.abs(a.shift.v))[0];if(S)add(S.shift.i,'Rep '+S.n+' · desvio do quadril',rd(Math.abs(S.shift.v))+'% pra '+(S.shift.v>0?'esquerda':'direita'))}
+    if(sd.length){const a=sd[0],b=sd[sd.length-1],tx=r=>'joelho '+rd(r.kneeMin.v)+'°'+(r.trunk.v!=null?', tronco '+rd(r.trunk.v)+'°':'');
+      if(a.kneeMin.i!=null)add(a.kneeMin.i,'Rep '+a.n+' · fundo',tx(a));if(b!==a&&b.kneeMin.i!=null)add(b.kneeMin.i,'Rep '+b.n+' · fundo',tx(b));
+      const T=sd.filter(r=>r.trunk.v!=null).sort((x,y)=>y.trunk.v-x.trunk.v)[0];if(T)add(T.trunk.i,'Rep '+T.n+' · pico do tronco',rd(T.trunk.v)+'° de inclinação')}
+    const sl=set.filter(r=>r.v!=null).sort((a,b)=>a.v-b.v)[0]||l;add(sl.p+rd((sl.b-sl.p)*.25),'Rep '+sl.n+' · saída do buraco','a rep mais lenta')}
+  const out=[];for(const k of K){if(out.length>=6)break;if(out.some(o=>Math.abs(o.i-k.i)<4))continue;out.push(k)}
+  return out.sort((a,b)=>a.i-b.i)}
+function run(F,w,h,fps,ex){const P=px(F,w,h),V=views(P,fps,ex),M=metrics(P,V,ex,fps),s=signal(P,M,ex,fps),t=F.map(f=>f.t),d=detect(s,fps,ex),R=repInfo(d.reps,s,t,M,ex,fps),S=splitSets(R,t);
+  S.forEach(set=>set.st=setStats(set));return{P,V,M,s,t,R,S,fps,ex,range:d.range}}
+return{run,report,keyframes,suggest,CON,VIS}})();
+</script>
+<script>
+{
+const $=id=>document.getElementById(id),A=window.A;
+const vid=$('vid'),cv=$('cv'),cx=cv.getContext('2d');
+const COL={j:'#2E8BFF',a:'#FFB020',x:'#FF4D86',low:'#9AA0A6'};
+let pose=null,ready=false,pending=null,busy=false,playing=false,timer=null,url=null,lastTs=0;
+let F=[],AN=null,vw=0,vh=0,pfps=30,ex='sq',cur=0;
+const fmtKg=x=>Number.isInteger(x)?String(x):x.toFixed(1).replace('.',',');
+const fmtS=s=>s<60?s+' s':Math.floor(s/60)+' min'+(s%60?' '+s%60+' s':'');
+
+async function initPose(){
+  try{
+    if(typeof Pose==='undefined')throw new Error('lib');
+    pose=new Pose({locateFile:f=>'pose/'+f});
+    pose.setOptions({modelComplexity:1,smoothLandmarks:true,enableSegmentation:false,minDetectionConfidence:.5,minTrackingConfidence:.5,selfieMode:false});
+    pose.onResults(r=>{if(pending){const p=pending;pending=null;p(r.poseLandmarks||null)}});
+    await pose.initialize();ready=true;$('st').textContent='Modelo: pronto';
+  }catch(e){$('st').textContent='Modelo: erro';$('err').textContent='Não consegui carregar o modelo de pose neste navegador. Atualize a página ou tente outro navegador.'}
+}
+initPose();
+
+function detectFrame(img,ms){return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}};pending=fin;pose.send({image:img},ms).catch(()=>fin(null));setTimeout(()=>{if(pending===fin)pending=null;fin(null)},8000)})}
+function once(el,ev,ms){return new Promise(res=>{let ok=false;const h=()=>{if(ok)return;ok=true;el.removeEventListener(ev,h);res(true)};el.addEventListener(ev,h);if(ms)setTimeout(()=>{if(!ok){ok=true;el.removeEventListener(ev,h);res(false)}},ms)})}
+function seek(t){if(Math.abs(vid.currentTime-t)<1e-4&&vid.readyState>=2)return Promise.resolve();const p=once(vid,'seeked',3000);vid.currentTime=t;return p}
+
+function line(c,p,q){c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);c.stroke()}
+function arc(c,p,a,b,r,lw){const a1=Math.atan2(a.y-p.y,a.x-p.x),a2=Math.atan2(b.y-p.y,b.x-p.x);let d=a2-a1;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;c.beginPath();c.arc(p.x,p.y,r,a1,a2,d<0);c.strokeStyle=COL.a;c.lineWidth=lw;c.stroke()}
+function tag(c,x,y,s,fs,col,al){c.font='600 '+fs+'px Barlow, system-ui, sans-serif';const w=c.measureText(s).width+fs*.8,h=fs*1.5,W=c.canvas.width,H=c.canvas.height;let X=al===1?x-w:al===.5?x-w/2:x;X=Math.max(2,Math.min(X,W-w-2));const Y=Math.max(2,Math.min(y-h/2,H-h-2));c.fillStyle='rgba(10,12,14,.8)';c.beginPath();if(c.roundRect)c.roundRect(X,Y,w,h,fs*.3);else c.rect(X,Y,w,h);c.fill();c.fillStyle=col;c.textBaseline='middle';c.fillText(s,X+fs*.4,Y+h/2)}
+
+function draw(c,W,H,i,th){
+  const f=F[i];if(!f||!f.p)return;
+  const lw=Math.max(th?1.5:2,W/200),fs=th?Math.max(9,Math.round(W/20)):Math.max(12,Math.round(W/30)),M=AN?AN.M[i]:null;
+  const P=f.p.map(q=>({x:q.x*W,y:q.y*H,v:q.v}));c.lineCap='round';
+  for(const [a,b] of A.CON){const p=P[a],q=P[b];if(p.v<.3||q.v<.3)continue;const good=p.v>=A.VIS&&q.v>=A.VIS;c.setLineDash(good?[]:[lw*2,lw*2]);c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=lw+3;line(c,p,q);c.strokeStyle=good?'#fff':COL.low;c.lineWidth=lw;line(c,p,q)}
+  c.setLineDash([]);
+  for(const k of [11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32]){const p=P[k];if(p.v<.3)continue;c.beginPath();c.arc(p.x,p.y,lw*1.7,0,7);if(p.v>=A.VIS){c.fillStyle=COL.j;c.fill();c.strokeStyle='#fff';c.lineWidth=lw*.6;c.stroke()}else{c.strokeStyle=COL.low;c.lineWidth=lw*.9;c.stroke()}}
+  if(M&&M.view==='side'&&M.S){const s=P[M.S[0]],h=P[M.S[1]],k=P[M.S[2]],a=P[M.S[3]];
+    if(ex==='sq'&&M.trunk!=null){c.setLineDash([lw*2,lw*2]);c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=lw*.7;line(c,h,{x:h.x,y:h.y-Math.hypot(s.x-h.x,s.y-h.y)});c.setLineDash([]);tag(c,s.x+lw*6,s.y,'tronco '+Math.round(M.trunk)+'°',fs,COL.a)}
+    if(M.knee!=null){arc(c,k,h,a,lw*8,lw);tag(c,k.x+lw*7,k.y,'joelho '+Math.round(M.knee)+'°',fs,COL.a)}
+    if(M.hip!=null){arc(c,h,s,k,lw*8,lw);tag(c,h.x-lw*7,h.y,'quadril '+Math.round(M.hip)+'°',fs,COL.a,1)}
+    if(ex==='sq'&&M.ankle!=null)tag(c,a.x+lw*7,a.y-fs*1.4,'tornozelo '+Math.round(M.ankle)+'°',fs,COL.a)}
+  else if(M&&M.view==='front'){c.setLineDash([lw*2,lw*2]);c.strokeStyle='rgba(255,255,255,.6)';c.lineWidth=lw*.6;
+    if(P[23].v>=A.VIS&&P[27].v>=A.VIS)line(c,P[23],P[27]);if(P[24].v>=A.VIS&&P[28].v>=A.VIS)line(c,P[24],P[28]);c.setLineDash([]);
+    const kL=P[25],kR=P[26],lab=(k,o,v,nm)=>{if(v==null)return;const g=Math.max(0,v),left=k.x<o.x;if(g>10){c.beginPath();c.arc(k.x,k.y,lw*2.6,0,7);c.strokeStyle=COL.x;c.lineWidth=lw;c.stroke()}tag(c,left?k.x-lw*6:k.x+lw*6,k.y,nm+' '+Math.round(g)+'°',fs,g>10?COL.x:COL.a,left?1:0)};
+    lab(kL,kR,M.valL,'esq.');lab(kR,kL,M.valR,'dir.');
+    if(M.shift!=null&&Math.abs(M.shift)>3){const hm={x:(P[23].x+P[24].x)/2,y:(P[23].y+P[24].y)/2};tag(c,hm.x,hm.y-fs*1.8,'quadril → '+(M.shift>0?'esq. ':'dir. ')+Math.round(Math.abs(M.shift))+'%',fs,Math.abs(M.shift)>8?COL.x:COL.a,.5)}}
+  else if(M&&M.view==='trans'&&!th)tag(c,W/2,H-fs*1.6,'trocando de posição: só contando',fs,'#fff',.5);
+}
+function hud(i){if(!AN||!AN.S.length)return;const S=AN.S,fs=Math.max(14,Math.round(cv.width/22));let k=0;S.forEach((s,j)=>{if(s[0].a<=i)k=j});const done=S[k].filter(r=>r.b<=i).length,v=AN.V[i];
+  tag(cx,8,fs*1.1,(S.length>1?'série '+(k+1)+' · ':'')+'reps '+done,fs,'#fff',0);
+  if(v&&ex==='sq')tag(cx,8,fs*2.9,v==='front'?'de frente':v==='side'?'de lado':'trocando',Math.round(fs*.75),'#cfd3d8',0)}
+function idxAt(t){if(!F.length)return -1;let lo=0,hi=F.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(F[m].t<=t+1e-3)lo=m;else hi=m-1}return lo}
+function render(){const W=cv.width,H=cv.height;cx.drawImage(vid,0,0,W,H);const i=idxAt(vid.currentTime);if(i>=0){draw(cx,W,H,i,false);hud(i)}$('seek').value=vid.currentTime.toFixed(2)}
+function stop(){playing=false;vid.pause();$('play').textContent='Tocar'}
+function loop(){if(!playing)return;render();if(vid.ended){stop();return}requestAnimationFrame(loop)}
+
+function setupStage(){const sc=Math.min(1,720/Math.max(vid.videoWidth,vid.videoHeight));cv.width=Math.round(vid.videoWidth*sc);cv.height=Math.round(vid.videoHeight*sc);
+  $('seek').max=vid.duration.toFixed(2);$('stage').hidden=false;
+  const r=$('reps');r.innerHTML='';
+  if(AN)AN.S.forEach((set,k)=>{if(AN.S.length>1){const e=document.createElement('em');e.textContent='Série '+(k+1);r.append(e)}set.forEach(rep=>{const b=document.createElement('button');b.type='button';b.textContent=rep.n;b.setAttribute('aria-label','Série '+(k+1)+', rep '+rep.n);b.onclick=()=>{stop();vid.currentTime=F[rep.a].t};r.append(b)})})}
+
+async function handle(file){
+  if(!file||busy)return;$('err').textContent='';
+  if(!ready){$('err').textContent='O modelo ainda está carregando. Tente de novo em alguns segundos.';return}
+  busy=true;stop();clearInterval(timer);$('cd').textContent='';ex=$('ex').value;pfps=+$('fps').value;
+  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file);vid.src=url;
+  $('prog').hidden=false;$('res').hidden=true;$('stage').hidden=true;$('ptxt').textContent='Abrindo o vídeo…';$('bar').style.width='0%';
+  try{
+    if(!(await once(vid,'loadeddata',20000)))throw new Error('Não consegui abrir esse vídeo. Tente gravar de novo ou escolher outro arquivo.');
+    let dur=vid.duration;if(!isFinite(dur)){const p=once(vid,'seeked',5000);vid.currentTime=1e7;await p;dur=vid.duration;await seek(0)}
+    if(!isFinite(dur)||dur<=0)throw new Error('Não consegui ler a duração do vídeo.');
+    if(dur>180)throw new Error('Vídeo longo demais: grave até 3 minutos por vez.');
+    const sc=Math.min(1,640/Math.max(vid.videoWidth,vid.videoHeight));vw=Math.round(vid.videoWidth*sc);vh=Math.round(vid.videoHeight*sc);
+    const pc=document.createElement('canvas');pc.width=vw;pc.height=vh;const pctx=pc.getContext('2d');
+    const n=Math.floor(dur*pfps),base=Math.max(performance.now(),lastTs+1000),t0=performance.now();lastTs=base+dur*1000+1000;
+    F=[];AN=null;pose.reset();
+    for(let k=0;k<=n;k++){const t=Math.min(dur-.001,k/pfps);await seek(t);pctx.drawImage(vid,0,0,vw,vh);const lm=await detectFrame(pc,base+t*1000);
+      F.push({t,p:lm?lm.map(q=>({x:q.x,y:q.y,z:q.z||0,v:q.visibility==null?1:q.visibility})):null});
+      if(k%5===0||k===n){const el=(performance.now()-t0)/1000,eta=k?el/k*(n-k):0;$('bar').style.width=(n?k/n*100:100).toFixed(1)+'%';$('ptxt').textContent='Analisando quadro '+k+' de '+n+(k>10?' · faltam uns '+Math.ceil(eta)+' s':'')}}
+    if(F.filter(f=>f.p).length<F.length*.3)throw new Error('Não encontrei o aluno em boa parte do vídeo. Confira se ele aparece inteiro e bem iluminado.');
+    await analyze();
+  }catch(e){$('err').textContent=e.message||'Algo deu errado na análise.'}
+  $('prog').hidden=true;busy=false;$('rec').value='';$('pick').value='';
+}
+async function analyze(){
+  AN=A.run(F,vw,vh,pfps,ex);setupStage();
+  if(!AN.R.length){$('res').hidden=true;await seek(0);render();$('err').textContent=ex==='ext'?'Não encontrei repetições. Filme a extensora de lado, com quadril, joelho e tornozelo à mostra.':'Não encontrei repetições. Confira se o aluno aparece inteiro, do pé à cabeça, durante a série.';return}
+  $('ptxt').textContent='Montando os frames-chave…';cur=AN.S.length-1;await renderSet();
+}
+
+async function renderSet(){
+  const set=AN.S[cur],st=set.st,tabs=$('sets');tabs.innerHTML='';
+  if(AN.S.length>1)AN.S.forEach((s,k)=>{const b=document.createElement('button');b.className='btn';b.type='button';b.textContent='Série '+(k+1);b.setAttribute('aria-pressed',k===cur);b.onclick=()=>{if(busy)return;cur=k;renderSet()};tabs.append(b)});
+  $('mReps').textContent=set.length;$('mLoss').textContent=st.loss!=null?Math.round(st.loss*100)+'%':'–';$('mRir').textContent=st.rir!=null?(st.rir>=4?'4+':String(st.rir)):'–';
+  const r=st.rir!=null?st.rir:2;$('rir').innerHTML=[0,1,2,3,4].map(v=>'<option value="'+v+'"'+(v===r?' selected':'')+'>'+(v===4?'4 ou mais':v===1?'1 rep':v+' reps')+'</option>').join('');
+  $('rirNote').textContent=st.rir!=null?'Estimada pela queda de velocidade. Ajuste se o aluno relatou outra coisa.':'Sem velocidade confiável nesta série: escolha a reserva que o aluno relatou.';
+  const best=st.best,vb=$('vb');vb.innerHTML='';
+  set.forEach(rep=>{const d=document.createElement('div'),top=document.createElement('span'),bar=document.createElement('i'),bot=document.createElement('span');const rel=rep.v!=null&&best?Math.min(1,rep.v/best):0;
+    top.textContent=rep.loss==null?'–':rep.loss<.005?'100%':'-'+Math.round(rep.loss*100)+'%';bar.style.height=Math.max(4,Math.round(rel*92))+'px';bar.style.background=rep.loss!=null&&rep.loss>=.25?'var(--amb)':'var(--blue)';bot.textContent=rep.n;d.append(top,bar,bot);vb.append(d)});
+  const rp=$('rp');rp.innerHTML='';A.report(set,ex,st,AN.t).forEach(x=>{const li=document.createElement('li');li.style.setProperty('--c',x.c==='alert'?'var(--alert)':x.c==='ok'?'var(--ok)':'var(--mut)');li.textContent=x.x;rp.append(li)});
+  opts();$('res').hidden=false;await thumbs(set);
+}
+function opts(){
+  if(!AN||!AN.S.length)return;const set=AN.S[cur],load=parseFloat(String($('kg').value).replace(',','.')),step=parseFloat($('step').value),T=parseInt($('tr').value,10)||8,TR=+$('trir').value,rir=+$('rir').value;
+  const sg=A.suggest(ex,load,set.length,rir,step,T,TR),o=$('opts');o.innerHTML='';$('m1rm').textContent=sg?Math.round(sg.rm)+' kg':'–';
+  if(!sg){const p=document.createElement('p');p.className='sm mut';p.textContent='Informe a carga usada pra calcular o 1RM e a próxima série.';o.append(p);return}
+  [[sg.full,''],[sg.short,' · descanso curto pede menos carga']].forEach(([x,extra])=>{const b=document.createElement('button');b.className='btn';b.type='button';const t1=document.createElement('b'),t2=document.createElement('span');t1.textContent=fmtS(x.s)+' de descanso e '+fmtKg(x.kg)+' kg';t2.className='sm mut';t2.textContent='meta: '+T+' reps com '+TR+(TR===1?' rep':' reps')+' de reserva'+(x.alt?' · ou '+fmtKg(x.alt.kg)+' kg × '+x.alt.reps+' reps':'')+extra;b.append(t1,t2);b.onclick=()=>rest(x.s,x.kg,T);o.append(b)});
+  if(sg.warn){const p=document.createElement('p');p.className='sm mut';p.style.margin='0';p.textContent='Acima de 12 reps até a falha, a estimativa de 1RM perde precisão. Pra estimar melhor, use uma carga que dê menos reps.';o.append(p)}
+}
+function rest(s,kg,T){clearInterval(timer);const end=Date.now()+s*1000,el=$('cd');const f=()=>{const r=Math.max(0,Math.round((end-Date.now())/1000));el.textContent=r>0?'Descanso '+Math.floor(r/60)+':'+String(r%60).padStart(2,'0')+' · depois '+fmtKg(kg)+' kg × '+T:'Hora da próxima série: '+fmtKg(kg)+' kg × '+T;el.style.color=r>0?'var(--ink)':'var(--ok)';if(!r)clearInterval(timer)};f();timer=setInterval(f,500)}
+async function thumbs(set){
+  const K=A.keyframes(set,ex),kf=$('kf');kf.innerHTML='';
+  if(!K.length){const p=document.createElement('p');p.className='sm mut';p.textContent='Sem frames-chave nesta série.';kf.append(p);return}
+  const was=busy;busy=true;const tc=document.createElement('canvas'),sc=360/Math.max(vid.videoWidth,vid.videoHeight);tc.width=Math.round(vid.videoWidth*sc);tc.height=Math.round(vid.videoHeight*sc);const tx=tc.getContext('2d');
+  for(const k of K){await seek(F[k.i].t);tx.drawImage(vid,0,0,tc.width,tc.height);draw(tx,tc.width,tc.height,k.i,true);let src='';try{src=tc.toDataURL('image/jpeg',.82)}catch(e){}
+    const b=document.createElement('button'),im=document.createElement('img'),t1=document.createElement('b'),t2=document.createElement('small');b.type='button';im.alt=k.ti;if(src)im.src=src;t1.textContent=k.ti;t2.textContent=k.sub;b.append(im,t1,t2);
+    b.onclick=()=>{stop();vid.currentTime=F[k.i].t;$('stage').scrollIntoView({behavior:'smooth',block:'start'})};kf.append(b)}
+  busy=was;await seek(F[set[0].a].t);render();
+}
+
+$('rec').addEventListener('change',e=>handle(e.target.files[0]));
+$('pick').addEventListener('change',e=>handle(e.target.files[0]));
+$('play').addEventListener('click',()=>{if(playing){stop();return}if(vid.ended||vid.currentTime>=vid.duration-.05)vid.currentTime=0;vid.play().then(()=>{playing=true;$('play').textContent='Pausar';loop()}).catch(()=>{$('err').textContent='O navegador não deixou tocar o vídeo aqui. Use a barra pra navegar.'})});
+$('seek').addEventListener('input',e=>{stop();vid.currentTime=+e.target.value});
+vid.addEventListener('seeked',()=>{if(!playing&&!busy&&F.length)render()});
+vid.addEventListener('ended',()=>{stop();render()});
+$('spd').addEventListener('click',()=>{const r=[1,.5,.25],n=r[(r.indexOf(vid.playbackRate)+1)%3]||1;vid.playbackRate=n;$('spd').textContent=String(n).replace('.',',')+'×'});
+['kg','step','tr','trir','rir'].forEach(id=>{$(id).addEventListener('change',opts);$(id).addEventListener('input',opts)});
+$('rir').addEventListener('change',()=>{if(AN&&AN.S.length)$('mRir').textContent=$('rir').value==='4'?'4+':$('rir').value});
+$('ex').addEventListener('change',async()=>{ex=$('ex').value;if(F.length&&!busy){busy=true;$('err').textContent='';try{await analyze()}catch(e){$('err').textContent='Algo deu errado na análise.'}busy=false}});
+$('copy').addEventListener('click',async()=>{
+  if(!AN||!AN.S.length){$('cpm').textContent='Analise um vídeo primeiro.';return}
+  const set=AN.S[cur],L=['Análise de movimento · '+$('ex').selectedOptions[0].text+(AN.S.length>1?' · série '+(cur+1):''),'Carga: '+$('kg').value+' kg · '+set.length+' reps · queda de velocidade: '+$('mLoss').textContent+' · reserva: '+$('rir').value+' · 1RM estimado: '+$('m1rm').textContent,''];
+  A.report(set,ex,set.st,AN.t).forEach(x=>L.push('- '+x.x));L.push('','Próxima série:');[...$('opts').querySelectorAll('button')].forEach(b=>L.push('- '+b.querySelector('b').textContent+' ('+b.querySelector('span').textContent+')'));
+  try{await navigator.clipboard.writeText(L.join('\n'));$('cpm').textContent='Copiado.'}catch(e){$('cpm').textContent='Não deu pra copiar neste aparelho.'}
+});
+}
+</script>
+</body>
+</html>

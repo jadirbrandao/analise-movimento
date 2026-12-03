@@ -1,0 +1,33 @@
+ANÁLISE DE MOVIMENTO (versão 1)
+
+O que faz
+- Você grava (ou escolhe) o vídeo de uma série de agachamento ou de cadeira extensora.
+- O app encontra o aluno no vídeo, desenha o esqueleto e mede os ângulos.
+- Ele conta as reps, mede a velocidade de cada uma e mostra a queda de velocidade.
+- No fim, monta os frames-chave e o relatório, estima o 1RM e sugere a próxima série (carga + descanso), já respeitando o degrau da máquina.
+- No agachamento, dá pra começar filmando de frente e terminar de lado: ele percebe a troca e, enquanto a câmera se mexe, só conta as reps.
+- Tudo é processado no próprio aparelho. O vídeo não é enviado pra lugar nenhum.
+
+Como colocar no ar
+O app precisa estar num site (endereço https). Aberto direto como arquivo no celular, ele não funciona.
+O jeito mais simples é o GitHub Pages, que é gratuito:
+1. Crie um repositório no GitHub (pode ser pelo navegador do celular).
+2. Envie todos os arquivos desta pasta, mantendo a pasta "pose" com o mesmo nome (Add file > Upload files).
+3. Em Settings > Pages, escolha publicar a partir da branch main.
+4. Em alguns minutos o GitHub mostra o endereço do site. Abra no celular e salve na tela inicial.
+Qualquer outra hospedagem de site estático também serve.
+
+Dicas de gravação
+- Celular parado, de preferência no tripé, na altura do quadril.
+- Aluno inteiro no quadro, do pé à cabeça, com boa luz.
+- De frente: valgo e desvio lateral do quadril. De lado: profundidade, tronco e tornozelo.
+- Extensora: sempre de lado, com quadril, joelho e tornozelo à mostra.
+
+Limites desta versão
+- Analisa vídeo gravado (ainda não ao vivo).
+- Exercícios: agachamento e cadeira extensora.
+- A reserva (RIR) é estimada pela queda de velocidade e pode ser ajustada na tela.
+- São estimativas pra orientar o treino, não laudo biomecânico.
+
+Créditos
+O modelo de pose é o MediaPipe Pose, do Google, distribuído sob a licença Apache 2.0 (pasta "pose").
